@@ -1,92 +1,70 @@
 # 🎧 Mixtape Maker
 
-A local Windows app that turns **Spotify links** (tracks, albums, playlists) into a
-folder of tagged **MP3s** you can zip up and send to friends — no web services,
-no accounts, no per-use fees.
+Paste a Spotify link → get real MP3 files of the whole thing, ready to share.
 
-```
-Spotify link ──▶ Spotify Web API (metadata) ──▶ YouTube match (yt-dlp) ──▶ MP3 + ID3 tags ──▶ mixtape folder / zip
-```
+## How to use it (the easy way)
 
-## Quick start
+1. Download **`SpotifyMixtape.exe`** from the [latest release](https://github.com/DavhedTroll/spotify-mixtape/releases/latest).
+2. Double-click it. A console window opens and your browser shows the app.
+   *(Windows may ask "Are you sure?" — click **More info → Run anyway**. It's an
+   unsigned program, so Windows is just being cautious.)*
+3. First time only: paste in your Spotify API keys (see below) and hit **Save**.
+4. Paste your track / album / playlist links, pick what you want, click **Build mixtape**.
+5. Your MP3s end up in `Music\Mixtapes\<name>\` — with song titles, artist names,
+   and cover art already filled in. Grab the zip from the app and send it.
 
-1. Install [Python 3.10+](https://python.org) (tick “Add to PATH” during install), or just
-   double-click **`run.bat`** — it installs everything for you.
-2. Double-click **`run.bat`** (or run `python app.py`). Your browser opens
-   `http://127.0.0.1:8742`.
-3. **One-time setup:** get free API credentials at
-   <https://developer.spotify.com/dashboard> → *Create app* (name it anything) →
-   under *Redirect URIs* add `http://127.0.0.1:8742/callback`. Copy the **Client ID**
-   and **Client Secret** into the app and hit *Save & test connection*. They’re
-   stored in `config.json` on your machine.
-4. **Optional:** *Sign in with Spotify* (one-time) if you want to load **private**
-   playlists. Public tracks/albums/playlists work without it. If you do sign in,
-   approve in the browser — the refresh token is stored locally in `tokens.json`
-   and keeps working as long as you keep using the app.
-5. Paste Spotify track/album/playlist links (one per line), pick the tracks,
-   name the mixtape, and hit **Build mixtape**.
-6. Finished MP3s (with cover art + ID3 tags) land in
-   `Music\Mixtapes\<name>\` — download the zip from the app, or open the folder.
+That's it. Everything runs on your own computer — nothing is uploaded anywhere.
 
-## How it works
+## Getting the Spotify keys (one-time, ~2 minutes)
 
-- **Metadata** comes from Spotify’s official Web API. Tracks/albums use anonymous
-  (client-credentials) mode. **Playlists** are tried via the signed-in account
-  first; Spotify currently 403s that endpoint even for signed-in users, so the app
-  falls back to the public playlist page (which embeds the full track list).
-  Public playlists work with no sign-in at all; private ones need it.
-  Missing album/cover info is filled in lazily per track via `/tracks/{id}`.
-- **Audio** is matched on YouTube by searching “`artist + title`”, scoring candidates
-  by view count, runtime similarity, and title match, then downloaded with
-  [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) and converted to MP3 (128–320 kbps)
-  with the ffmpeg binary bundled by `imageio-ffmpeg` — **no separate ffmpeg install needed**.
-- Files are named `01 - Artist - Title.mp3` and tagged (title, artist, album, track no., cover).
+The app needs a free "app key" from Spotify to look up song details:
 
-## Project layout
+1. Go to <https://developer.spotify.com/dashboard> and log in with your Spotify account.
+2. Click **Create app**. Name it anything (e.g. "Mixtape Maker").
+3. In the redirect URI box, add exactly: `http://127.0.0.1:8742/callback`
+4. Copy the **Client ID** and **Client Secret** into the app and hit **Save & test connection**.
 
-```
-spotify-mixtape/
-├── app.py            # Flask server + all conversion logic
-├── static/index.html # the whole UI (HTML/CSS/JS, no build step)
-├── requirements.txt
-├── run.bat           # one-click launcher on Windows
-├── config.json       # created on first save (Spotify credentials)
-└── tokens.json       # created after Spotify sign-in (refresh token)
-```
+You only do this once — the keys stay on your computer.
 
-## Troubleshooting
+## When something goes wrong
 
-| Problem | Fix |
-|---|---|
-| A track fails with “Sign in to confirm you're not a bot” | YouTube is asking for sign-in. Make sure YouTube works in one of your browsers (Edge/Chrome/Firefox — ideally while signed in), then just retry the track; the app automatically uses that browser's cookies. You can force a specific browser in the setup card, or drop a `cookies.txt` export into the app folder. |
-| A playlist won't load | Public playlists load from Spotify's public page (no sign-in needed). Private ones need the one-time *Sign in with Spotify* — approve once in the browser. If the redirect fails, check the app has redirect URI `http://127.0.0.1:8742/callback` in the Spotify dashboard. |
-| Sign-in works but the app says “not signed in” again | The refresh token was revoked (Spotify account → settings → connected apps). Sign in again. |
-| `Spotify rejected those credentials` | Re-check ID/secret in the Spotify dashboard; secrets are single-line. |
-| `Missing dependencies` | `pip install -r requirements.txt` (or re-run `run.bat`). |
-| A track fails with “No YouTube results” | Rare — try a different spelling or skip that track; the rest still convert. |
-| YouTube changes something and downloads break | `pip install -U yt-dlp` (yt-dlp tracks YouTube changes constantly). |
-| Port 8742 in use | Change `PORT` at the top of `app.py`. |
+- **"Sign in to confirm you're not a bot"** — YouTube is being suspicious. Make sure
+  YouTube videos play in one of your browsers (ideally while signed in), then retry.
+- **A playlist won't load** — public playlists work with no setup. Private ones need a
+  one-time *Sign in with Spotify* — just approve it in the browser when asked.
+- **"Spotify rejected those credentials"** — double-check the ID and secret from step 3 above.
+- **Downloads suddenly stop working** — YouTube changes things often; this app reads it
+  from a helper called yt-dlp. If you run it from source, `pip install -U yt-dlp` fixes it.
+  (The exe bundles its own copy, so rebuild it with the latest yt-dlp.)
+- **A track just fails** — occasionally there's no good match on YouTube for an obscure
+  track. Skip it; everything else still converts.
 
-## Making a single .exe (optional)
+## Running from source (if you're a developer)
 
 ```bat
-pip install pyinstaller
-pyinstaller --onefile --name MixtapeMaker --collect-submodules yt_dlp app.py
+pip install -r requirements.txt
+python app.py        :: or just double-click run.bat
 ```
 
-`dist\MixtapeMaker.exe` is self-contained (ffmpeg included). Your friends would need
-their own Spotify client credentials if they run it — credentials never leave your PC.
+Building your own exe: run `build_exe.bat` — the result lands in `dist\`.
+
+| File | What it is |
+|---|---|
+| `app.py` | The whole backend (Flask + conversion logic) |
+| `static/index.html` | The whole frontend (no build step, no framework) |
+| `config.json` | Your Spotify keys — created on first save, never shared |
+| `tokens.json` | Spotify sign-in token — created after you sign in |
 
 ## A note on this — personal use only
 
-This project is intended for **personal use only**. It is not affiliated with, endorsed
-by, or connected to Spotify or YouTube in any way.
+This is a personal project. It is **not affiliated with, endorsed by, or connected to
+Spotify or YouTube** in any way.
 
-Spotify’s ToS doesn’t allow downloading its audio, and the audio here is sourced from
-public YouTube uploads (the same technique as the online converters) — which YouTube’s
-ToS also doesn’t allow. That’s fine for making personal mixtapes for friends and family;
-it is **not** a license to redistribute tracks commercially or publish the files. Artists
-and labels own the masters — support the music.
+Making mixtapes for yourself, family, and friends is fine. But be aware: downloading
+Spotify's audio isn't allowed by Spotify's terms, and the audio here is matched from
+public YouTube uploads (the same trick online converters use), which YouTube's terms
+also don't allow. So please keep it personal — don't sell it, don't redistribute it
+commercially, and remember the artists and labels own the music. Support them if you can.
 
-If you found this repo: use it at your own discretion and risk, keep it personal, and don’t
-hold the author responsible for how anyone uses it.
+Use it at your own discretion and risk, and don't hold the author responsible for how
+anyone uses it.
