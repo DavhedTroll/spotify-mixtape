@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mixtape Maker</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel2: #1c2330;
+    --border: #2b3442;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --green: #1db954;
+    --green-dim: #14833d;
+    --red: #f85149;
+    --amber: #d29922;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #2ee56a, #128a3e);
+    display: grid; place-items: center; font-size: 22px;
+    box-shadow: 0 4px 18px rgba(29,185,84,.35);
+  }
+  header h1 { font-size: 24px; margin: 0; letter-spacing: .3px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px; margin-bottom: 18px;
+  }
+  .card h2 {
+    margin: 0 0 4px; font-size: 15px; text-transform: uppercase;
+    letter-spacing: 1.2px; color: var(--muted); font-weight: 600;
+  }
+  .card .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input[type=text], input[type=password], textarea, select {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 12px; font: inherit; outline: none;
+  }
+  textarea { min-height: 74px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { border-color: var(--green-dim); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 200px; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; border: none;
+    border-radius: 8px; padding: 10px 18px; transition: filter .15s;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--green); color: #04140a; }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.12); }
+  .btn-ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--muted); }
+  .actions { display: flex; gap: 10px; margin-top: 16px; align-items: center; flex-wrap: wrap; }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 13px;
+    padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(29,185,84,.8); }
+  .dot.bad { background: var(--red); }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 1px;
+       color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 8px 10px; border-bottom: 1px solid #202836; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  td img { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; }
+  .t-title { font-weight: 600; }
+  .t-artist { color: var(--muted); font-size: 13px; }
+  .num { color: var(--muted); width: 34px; }
+  .dur { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .progress-outer {
+    height: 8px; border-radius: 99px; background: var(--panel2);
+    overflow: hidden; margin: 14px 0 6px; border: 1px solid var(--border);
+  }
+  .progress-inner {
+    height: 100%; width: 0%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--green-dim), var(--green));
+    transition: width .4s ease;
+  }
+  .job-line { font-size: 13.5px; color: var(--muted); }
+  .track-status { font-size: 12.5px; }
+  .st-done { color: var(--green); }
+  .st-error { color: var(--red); }
+  .st-working { color: var(--amber); }
+  .banner {
+    border-radius: 8px; padding: 10px 14px; font-size: 13.5px; margin-top: 12px;
+    background: rgba(210,153,34,.1); border: 1px solid rgba(210,153,34,.4); color: #e3b34c;
+  }
+  .banner.err { background: rgba(248,81,73,.1); border-color: rgba(248,81,73,.4); color: #ff8a84; }
+  .banner.ok { background: rgba(29,185,84,.1); border-color: rgba(29,185,84,.4); color: #4ade80; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  code { background: var(--panel2); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎧</div>
+    <div>
+      <h1>Mixtape Maker</h1>
+      <p>Turn Spotify playlists into shareable MP3 mixtapes — entirely on your machine.</p>
+    </div>
+    <span class="tag" id="ver-pill" style="margin-left:auto">v…</span>
+  </header>
+
+  <!-- Step 0: setup -->
+  <div class="card" id="setup-card">
+    <h2>1 · Connect Spotify</h2>
+    <p class="sub">One-time setup. Free at <a style="color:var(--green)" href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a> → “Create app” → add Redirect URI <code>http://127.0.0.1:8742/callback</code>. Credentials stay on this computer.</p>
+    <div class="row">
+      <div>
+        <label>Client ID</label>
+        <input type="text" id="client-id" placeholder="e.g. 5f3a9c…" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label>Client Secret</label>
+        <input type="password" id="client-secret" placeholder="••••••••••••" autocomplete="off">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn-ghost" id="save-creds">Save &amp; test connection</button>
+      <span class="status-pill" id="conn-pill"><span class="dot" id="conn-dot"></span><span id="conn-text">not connected</span></span>
+    </div>
+    <div class="hint">How to get these: create an app in the Spotify dashboard, copy the <b>Client ID</b> and reveal the <b>Client Secret</b>.</div>
+    <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border); display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <span class="status-pill" id="acc-pill"><span class="dot" id="acc-dot"></span><span id="acc-text">Spotify account: …</span></span>
+      <button class="btn-ghost" id="login-btn" hidden>Sign in with Spotify</button>
+      <button class="btn-ghost" id="logout-btn" hidden>Sign out</button>
+      <span class="hint" id="acc-hint">Playlists need a one-time Spotify sign-in in your browser (single tracks work without it).</span>
+    </div>
+    <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+      <div class="row" style="align-items:flex-end; gap:12px; flex-wrap:wrap;">
+        <div>
+          <label>YouTube cookies — only needed if a track fails with “Sign in to confirm you're not a bot”</label>
+          <select id="yt-browser">
+            <option value="">auto — try Edge, Chrome, Firefox in turn</option>
+            <option value="edge">Edge</option>
+            <option value="chrome">Chrome</option>
+            <option value="firefox">Firefox</option>
+            <option value="brave">Brave</option>
+            <option value="opera">Opera</option>
+            <option value="vivaldi">Vivaldi</option>
+            <option value="chromium">Chromium</option>
+          </select>
+        </div>
+        <button class="btn-ghost" id="save-yt">Save</button>
+        <span class="muted" id="yt-note">…</span>
+      </div>
+      <div class="hint">The app reads YouTube cookies from the chosen browser (keep YouTube signed in there). Alternatively drop a <code>cookies.txt</code> export into the app folder — it's used automatically.</div>
+    </div>
+  </div>
+
+  <!-- Step 1: paste links -->
+  <div class="card">
+    <h2>2 · Paste Spotify links</h2>
+    <p class="sub">Track, album, or playlist links — one per line. Duplicates are removed automatically.</p>
+    <textarea id="links" placeholder="https://open.spotify.com/track/5S6O5UYDS2dxVTY7JSF9xy
+https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"></textarea>
+    <div class="actions">
+      <button class="btn-ghost" id="load-btn">Load tracks</button>
+      <span class="muted" id="load-note"></span>
+    </div>
+    <div id="load-banner"></div>
+
+    <div id="track-section" class="hidden">
+      <table>
+        <thead>
+          <tr><th></th><th>#</th><th>Title</th><th>Length</th><th>From</th></tr>
+        </thead>
+        <tbody id="track-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Step 3: build -->
+  <div class="card" id="build-card">
+    <h2>3 · Build the mixtape</h2>
+    <p class="sub">Each track is matched to its audio, converted to MP3, and tagged with title, artist &amp; cover art.</p>
+    <div class="row">
+      <div>
+        <label>Mixtape name</label>
+        <input type="text" id="mixtape-name" value="Summer Mixtape '26">
+      </div>
+      <div style="max-width:180px">
+        <label>Quality</label>
+        <select id="quality">
+          <option value="320" selected>320 kbps (best)</option>
+          <option value="256">256 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="128">128 kbps (small)</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn-primary" id="build-btn" disabled>🎵 Build mixtape</button>
+      <span class="hint">Files land in <code>Music\Mixtapes\&lt;name&gt;</code></span>
+    </div>
+
+    <div id="job-ui" class="hidden">
+      <div class="progress-outer"><div class="progress-inner" id="prog"></div></div>
+      <div class="job-line" id="job-line"></div>
+      <table>
+        <tbody id="job-rows"></tbody>
+      </table>
+      <div class="actions">
+        <button class="btn-primary hidden" id="dl-btn">⬇ Download .zip</button>
+        <button class="btn-ghost hidden" id="open-btn">Open folder</button>
+        <span class="muted" id="job-msg"></span>
+      </div>
+    </div>
+    <div id="job-banner"></div>
+  </div>
+
+  <p class="hint" style="text-align:center">
+    Personal-use tool. Spotify doesn't officially allow downloading — match audio is pulled
+    from public YouTube videos, so keep it to mixtapes for friends, not for selling or re-publishing.
+  </p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let loadedTracks = [];
+let currentJob = null;
+let pollTimer = null;
+
+const fmtDur = ms => {
+  if (!ms) return "–";
+  const s = Math.round(ms / 1000);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+};
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || (res.status + " " + res.statusText));
+  return data;
+}
+
+// ---------- setup ----------
+async function refreshConn() {
+  try {
+    const cfg = await api("/api/config");
+    const ok = cfg.configured;
+    $("conn-dot").className = "dot " + (ok ? "ok" : "bad");
+    $("conn-text").textContent = ok ? "connected" : "not connected";
+  } catch (e) {
+    $("conn-dot").className = "dot bad";
+    $("conn-text").textContent = "error";
+  }
+}
+
+async function refreshYt() {
+  try {
+    const cfg = await api("/api/config");
+    $("yt-browser").value = cfg.youtube_browser || "";
+    $("yt-note").textContent = cfg.youtube_browser
+      ? "using: " + cfg.youtube_browser
+      : (cfg.has_cookies_file ? "cookies.txt in use" : "auto (not set)");
+  } catch (e) { $("yt-note").textContent = "…"; }
+}
+refreshYt();
+
+$("save-yt").onclick = async () => {
+  const btn = $("save-yt");
+  btn.disabled = true;
+  try {
+    await api("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: $("client-id").value.trim(),
+        client_secret: $("client-secret").value.trim(),
+        youtube_browser: $("yt-browser").value,
+      }),
+    });
+    $("yt-note").textContent = $("yt-browser").value ? "saved: " + $("yt-browser").value : "saved (auto)";
+  } catch (e) {
+    $("yt-note").textContent = "error: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$("save-creds").onclick = async () => {
+  const btn = $("save-creds");
+  btn.disabled = true;
+  try {
+    await api("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: $("client-id").value.trim(),
+        client_secret: $("client-secret").value.trim(),
+      }),
+    });
+    $("conn-dot").className = "dot ok";
+    $("conn-text").textContent = "connected";
+  } catch (e) {
+    $("conn-dot").className = "dot bad";
+    $("conn-text").textContent = "failed";
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------- spotify account login (needed for playlists) ----------
+let loginPoll = null;
+
+async function refreshAuth() {
+  try {
+    const cfg = await api("/api/config");
+    const d = await api("/api/auth_status");
+    $("login-btn").hidden = !cfg.configured || d.logged_in;
+    $("logout-btn").hidden = !d.logged_in;
+    if (d.logged_in) {
+      $("acc-dot").className = "dot ok";
+      $("acc-text").textContent = "Spotify account: signed in";
+    } else {
+      $("acc-dot").className = "dot bad";
+      $("acc-text").textContent = "Spotify account: not signed in";
+    }
+  } catch (e) {
+    $("acc-text").textContent = "Spotify account: unknown";
+  }
+}
+
+async function startLogin(after) {
+  const btn = $("login-btn");
+  btn.disabled = true;
+  $("acc-text").textContent = "Approve the sign-in in the browser window…";
+  let url;
+  try {
+    const d = await api("/api/auth_url");
+    url = d.url;
+  } catch (e) {
+    btn.disabled = false;
+    $("acc-text").textContent = e.message;
+    return;
+  }
+  window.open(url, "spotify-login", "width=520,height=760");
+  clearInterval(loginPoll);
+  const t0 = Date.now();
+  loginPoll = setInterval(async () => {
+    let d = { logged_in: false };
+    try { d = await api("/api/auth_status"); } catch (e) {}
+    if (d.logged_in) {
+      clearInterval(loginPoll); loginPoll = null;
+      btn.disabled = false;
+      await refreshAuth();
+      if (after) after();
+    } else if (Date.now() - t0 > 180000) {
+      clearInterval(loginPoll); loginPoll = null;
+      btn.disabled = false;
+      $("acc-text").textContent = "Sign-in timed out — try again.";
+    }
+  }, 2000);
+}
+
+$("login-btn").onclick = () => startLogin();
+$("logout-btn").onclick = async () => {
+  try { await api("/api/auth_logout", { method: "POST" }); } catch (e) {}
+  await refreshAuth();
+};
+
+// ---------- load tracks ----------
+async function loadTracks() {
+  const urls = $("links").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (!urls.length) { $("load-note").textContent = "Paste at least one link first."; return; }
+  const btn = $("load-btn");
+  btn.disabled = true;
+  $("load-note").textContent = "Loading…";
+  $("load-banner").innerHTML = "";
+  try {
+    const data = await api("/api/resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ urls }),
+    });
+    loadedTracks = data.tracks;
+    renderTracks();
+    $("load-note").textContent = data.tracks.length + " tracks loaded";
+    const banners = [];
+    if (data.needs_login) {
+      banners.push(`<div class="banner err">Spotify now requires a signed-in account to read playlists — a one-time login in your browser (private playlists work too).<br>
+        <button class="btn-primary" id="banner-login" style="margin-top:10px">Sign in with Spotify</button></div>`);
+    } else if (data.errors && data.errors.length) {
+      banners.push(`<div class="banner err">Some links failed: ${data.errors.join(" · ")}</div>`);
+    }
+    if (!data.tracks.length)
+      banners.push('<div class="banner">No usable tracks found in those links.</div>');
+    $("load-banner").innerHTML = banners.join("");
+    const bl = document.getElementById("banner-login");
+    if (bl) bl.onclick = () => startLogin(loadTracks);
+    $("build-btn").disabled = !loadedTracks.length;
+  } catch (e) {
+    $("load-note").textContent = "";
+    $("load-banner").innerHTML = `<div class="banner err">${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+$("load-btn").onclick = loadTracks;
+
+function renderTracks() {
+  const tbody = $("track-rows");
+  tbody.innerHTML = "";
+  loadedTracks.forEach((t, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="checkbox" class="pick" checked data-i="${i}"></td>
+      <td class="num">${i + 1}</td>
+      <td>
+        <div class="t-title">${esc(t.title)}</div>
+        <div class="t-artist">${esc(t.artist)}</div>
+      </td>
+      <td class="dur">${fmtDur(t.duration_ms)}</td>
+      <td><span class="tag">${esc(t.sourceKind || "spotify")}</span></td>`;
+    tbody.appendChild(tr);
+  });
+  $("track-section").classList.remove("hidden");
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ---------- build ----------
+$("build-btn").onclick = async () => {
+  const picks = [...document.querySelectorAll(".pick:checked")].map(el => loadedTracks[+el.dataset.i]);
+  if (!picks.length) return;
+  const btn = $("build-btn");
+  btn.disabled = true;
+  $("job-banner").innerHTML = "";
+  $("job-ui").classList.remove("hidden");
+  $("prog").style.width = "0%";
+  $("job-line").textContent = "Starting…";
+  $("job-rows").innerHTML = "";
+  $("dl-btn").classList.add("hidden");
+  $("open-btn").classList.add("hidden");
+  $("job-msg").textContent = "";
+  try {
+    const { job_id } = await api("/api/convert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tracks: picks,
+        mixtape_name: $("mixtape-name").value.trim() || "My Mixtape",
+        quality: $("quality").value,
+      }),
+    });
+    currentJob = job_id;
+    startPolling();
+  } catch (e) {
+    $("job-line").textContent = "";
+    $("job-banner").innerHTML = `<div class="banner err">${esc(e.message)}</div>`;
+    btn.disabled = false;
+  }
+};
+
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(pollJob, 700);
+  pollJob();
+}
+
+async function pollJob() {
+  if (!currentJob) return;
+  let job;
+  try { job = await api("/api/job/" + currentJob); } catch (e) { return; }
+  const pct = job.total ? Math.round(100 * (job.done || 0) / job.total) : 0;
+  $("prog").style.width = pct + "%";
+  $("job-line").textContent =
+    job.status === "done" || job.status === "error"
+      ? (job.message || job.status)
+      : (job.current || "Working…");
+  const rows = $("job-rows");
+  if (rows.children.length !== job.results.length) {
+    rows.innerHTML = job.results.map((r, i) =>
+      `<tr><td class="num">${i + 1}</td>
+       <td><div class="t-title">${esc(r.title)}</div><div class="t-artist">${esc(r.artist)}</div></td>
+       <td class="track-status" id="st-${i}">…</td></tr>`).join("");
+  }
+  job.results.forEach((r, i) => {
+    const el = $("st-" + i);
+    if (!el) return;
+    if (r.status === "done") { el.textContent = "✓ done"; el.className = "track-status st-done"; }
+    else if (r.status === "error") { el.textContent = "✗ " + (r.error || "failed"); el.className = "track-status st-error"; }
+    else if (r.status === "working") { el.textContent = "working…"; el.className = "track-status st-working"; }
+    else { el.textContent = "queued"; el.className = "track-status muted"; }
+  });
+
+  if (job.status === "done" || job.status === "error") {
+    clearInterval(pollTimer);
+    $("build-btn").disabled = false;
+    $("job-msg").textContent = job.message || "";
+    if (job.status === "done") {
+      $("dl-btn").classList.remove("hidden");
+      $("open-btn").classList.remove("hidden");
+      if (job.zip) {
+        const msg = job.message || "Done!";
+        $("job-line").textContent = msg;
+      } else {
+        $("job-banner").innerHTML =
+          '<div class="banner">All track conversions failed — check the errors above.</div>';
+      }
+    } else {
+      $("job-banner").innerHTML =
+        `<div class="banner err">${esc(job.message || "Job failed")}${job.detail ? "<br><small>" + esc(job.detail) + "</small>" : ""}</div>`;
+    }
+  }
+}
+
+$("dl-btn").onclick = () => {
+  window.location.href = "/api/download/" + currentJob;
+};
+$("open-btn").onclick = async () => {
+  try { await api("/api/open_folder/" + currentJob, { method: "POST" }); } catch (e) {}
+};
+
+async function showVersion() {
+  try {
+    const d = await api("/api/version");
+    $("ver-pill").textContent = "v" + d.version;
+  } catch (e) { $("ver-pill").textContent = "v?"; }
+}
+refreshConn();
+refreshAuth();
+showVersion();
+</script>
+</body>
+</html>
