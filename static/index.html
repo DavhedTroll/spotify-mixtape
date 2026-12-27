@@ -123,8 +123,8 @@
   <!-- Step 0: setup -->
   <div class="card" id="setup-card">
     <h2>1 · Connect Spotify</h2>
-    <p class="sub">One-time setup. Free at <a style="color:var(--green)" href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a> → “Create app” → add Redirect URI <code>http://127.0.0.1:8742/callback</code>. Credentials stay on this computer.</p>
-    <div class="row">
+    <p class="sub" id="setup-sub">One-time setup. Free at <a style="color:var(--green)" href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a> → “Create app” → add Redirect URI <code>http://127.0.0.1:8742/callback</code>. Credentials stay on this computer.</p>
+    <div class="row" id="creds-row">
       <div>
         <label>Client ID</label>
         <input type="text" id="client-id" placeholder="e.g. 5f3a9c…" autocomplete="off" spellcheck="false">
@@ -261,6 +261,10 @@ async function refreshConn() {
     const ok = cfg.configured;
     $("conn-dot").className = "dot " + (ok ? "ok" : "bad");
     $("conn-text").textContent = ok ? "connected" : "not connected";
+    // Credentials are baked in / already saved — hide the setup inputs so
+    // the niece only ever sees what she needs.
+    $("creds-row").classList.toggle("hidden", ok);
+    $("setup-sub").classList.toggle("hidden", ok);
   } catch (e) {
     $("conn-dot").className = "dot bad";
     $("conn-text").textContent = "error";
@@ -402,7 +406,7 @@ async function loadTracks() {
       banners.push(`<div class="banner err">Spotify now requires a signed-in account to read playlists — a one-time login in your browser (private playlists work too).<br>
         <button class="btn-primary" id="banner-login" style="margin-top:10px">Sign in with Spotify</button></div>`);
     } else if (data.errors && data.errors.length) {
-      banners.push(`<div class="banner err">Some links failed: ${data.errors.join(" · ")}</div>`);
+      banners.push(`<div class="banner err">Some links failed: ${data.errors.map(esc).join(" · ")}</div>`);
     }
     if (!data.tracks.length)
       banners.push('<div class="banner">No usable tracks found in those links.</div>');
@@ -412,7 +416,7 @@ async function loadTracks() {
     $("build-btn").disabled = !loadedTracks.length;
   } catch (e) {
     $("load-note").textContent = "";
-    $("load-banner").innerHTML = `<div class="banner err">${e.message}</div>`;
+    $("load-banner").innerHTML = `<div class="banner err">${esc(e.message)}</div>`;
   } finally {
     btn.disabled = false;
   }

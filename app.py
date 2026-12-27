@@ -18,6 +18,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import threading
 import time
 import traceback
@@ -34,14 +35,21 @@ from flask import Flask, jsonify, request, send_file
 # Paths & constants
 # ---------------------------------------------------------------------------
 
-APP_DIR = Path(__file__).resolve().parent
+if getattr(sys, "frozen", False):
+    # PyInstaller onefile: persistent state lives next to the .exe; bundled
+    # resources (static/) are unpacked to a temporary _MEIPASS dir at runtime.
+    APP_DIR = Path(sys.executable).resolve().parent
+    RES_DIR = Path(getattr(sys, "_MEIPASS", str(APP_DIR)))
+else:
+    APP_DIR = Path(__file__).resolve().parent
+    RES_DIR = APP_DIR
 CONFIG_FILE = APP_DIR / "config.json"
 TOKENS_FILE = APP_DIR / "tokens.json"
 MUSIC_DIR = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Music"
 
 HOST = "127.0.0.1"
 PORT = 8742
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.3.0"
 
 MAX_ACTIVE_JOBS = 3
 MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MB — far more than any track list needs
@@ -50,7 +58,7 @@ SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token"
 SPOTIFY_TOKEN_URL_LEGACY = "https://accounts.spotify.com/api/client"
 SPOTIFY_API = "https://api.spotify.com/v1"
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=str(RES_DIR / "static"), static_url_path="/static")
 app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES  # oversized bodies -> 413
 
 # In-memory job store (this is a single-user local app)
@@ -107,13 +115,32 @@ def deps_ok() -> tuple[bool, list[str]]:
 # Config (Spotify client credentials)
 # ---------------------------------------------------------------------------
 
-def load_config() -> dict:
-    if CONFIG_FILE.exists():
+def load_defaults() -> dict:
+    """Baked-in default config (defaults.json bundled with the app).
+
+    Used so a distributed build can ship with credentials pre-configured and
+    hide the setup card entirely. A user-saved config.json always wins.
+    In a frozen onefile build this file lives in the _MEIPASS unpack dir;
+    during development it sits next to app.py.
+    """
+    defaults_file = RES_DIR / "defaults.json"
+    if defaults_file.exists():
         try:
-            return json.loads(CONFIG_FILE.read_text("utf-8"))
+            return json.loads(defaults_file.read_text("utf-8"))
         except Exception:
             pass
     return {}
+
+
+def load_config() -> dict:
+    cfg = load_defaults()
+    if CONFIG_FILE.exists():
+        try:
+            user_cfg = json.loads(CONFIG_FILE.read_text("utf-8"))
+            cfg.update(user_cfg)
+        except Exception:
+            pass
+    return cfg
 
 
 def save_config(cfg: dict) -> None:
@@ -568,7 +595,7 @@ def find_best_video(title: str, artist: str, duration_ms: int | None) -> dict:
     return best
 
 
-def convert_track(track: dict, index: int, outdir: Path, quality: str) -> Path:
+def convert_track(track: dict, index: int, total: int, outdir: Path, quality: str) -> Path:
     """Find, download, convert and tag one track. Returns the final .mp3 path."""
     workdir = outdir / "_work"
     workdir.mkdir(parents=True, exist_ok=True)
@@ -639,7 +666,7 @@ def convert_track(track: dict, index: int, outdir: Path, quality: str) -> Path:
         if track.get("album"):
             mp3.tags["TALB"] = TALB(encoding=3, text=track["album"])
         mp3.tags["TCON"] = TCON(encoding=3, text=track["artist"])
-        mp3.tags["TRCK"] = TRCK(encoding=3, text=f"{index}/{index}")
+        mp3.tags["TRCK"] = TRCK(encoding=3, text=f"{index}/{total}")
         if track.get("image"):
             try:
                 img = requests.get(track["image"], timeout=20)
@@ -679,7 +706,7 @@ def _run_job(job: dict, tracks: list[dict], mixtape_name: str, quality: str) -> 
             res = job["results"][i - 1]
             res["status"] = "working"
             try:
-                final = convert_track(t, i, outdir, quality)
+                final = convert_track(t, i, len(tracks), outdir, quality)
                 res["status"] = "done"
                 res["file"] = final.name
             except Exception as e:  # keep going on per-track failures
@@ -927,13 +954,14 @@ def convert():
     if quality not in ("128", "192", "256", "320"):
         quality = "320"
     with JOBS_LOCK:
+        # count + register in ONE lock acquisition so two simultaneous
+        # requests can't both squeeze under the limit
         active = sum(1 for j in JOBS.values() if j.get("status") in ("starting", "running"))
-    if active >= MAX_ACTIVE_JOBS:
-        return jsonify(error=f"{active} mixtapes are already running — max {MAX_ACTIVE_JOBS} at a time. Wait for one to finish."), 429
-    job_id = uuid.uuid4().hex
-    job = {"id": job_id, "status": "starting", "total": len(tracks), "done": 0,
-           "results": [], "current": "", "message": None}
-    with JOBS_LOCK:
+        if active >= MAX_ACTIVE_JOBS:
+            return jsonify(error=f"{active} mixtapes are already running — max {MAX_ACTIVE_JOBS} at a time. Wait for one to finish."), 429
+        job_id = uuid.uuid4().hex
+        job = {"id": job_id, "status": "starting", "total": len(tracks), "done": 0,
+               "results": [], "current": "", "message": None}
         JOBS[job_id] = job
     threading.Thread(
         target=_run_job, args=(job, tracks, mixtape_name, quality), daemon=True

@@ -2,6 +2,7 @@
 config.json
 tokens.json
 cookies.txt
+defaults.json
 
 # Python
 __pycache__/
