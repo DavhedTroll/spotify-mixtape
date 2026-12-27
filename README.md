@@ -77,9 +77,16 @@ pyinstaller --onefile --name MixtapeMaker --collect-submodules yt_dlp app.py
 `dist\MixtapeMaker.exe` is self-contained (ffmpeg included). Your friends would need
 their own Spotify client credentials if they run it — credentials never leave your PC.
 
-## A note on this
+## A note on this — personal use only
+
+This project is intended for **personal use only**. It is not affiliated with, endorsed
+by, or connected to Spotify or YouTube in any way.
 
 Spotify’s ToS doesn’t allow downloading its audio, and the audio here is sourced from
-public YouTube uploads (the same technique as the online converters). That’s fine for
-making personal mixtapes for friends; it is **not** a license to redistribute tracks
-commercially or publish the files. Artists and labels own the masters — support the music.
+public YouTube uploads (the same technique as the online converters) — which YouTube’s
+ToS also doesn’t allow. That’s fine for making personal mixtapes for friends and family;
+it is **not** a license to redistribute tracks commercially or publish the files. Artists
+and labels own the masters — support the music.
+
+If you found this repo: use it at your own discretion and risk, keep it personal, and don’t
+hold the author responsible for how anyone uses it.

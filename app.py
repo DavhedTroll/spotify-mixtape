@@ -49,7 +49,7 @@ MUSIC_DIR = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Music"
 
 HOST = "127.0.0.1"
 PORT = 8742
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.3.1"
 
 MAX_ACTIVE_JOBS = 3
 MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MB — far more than any track list needs
